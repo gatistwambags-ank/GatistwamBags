@@ -8,11 +8,13 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Stars } from "@/components/ui/stars";
 import { catalog } from "@/lib/catalog";
 import { env } from "@/lib/env";
+import { getProductReviewViewerContext } from "@/lib/reviews/server";
 import { buildBreadcrumbJsonLd, buildProductJsonLd, serializeJsonLd } from "@/lib/seo/json-ld";
 import { BuyBox } from "./buy-box";
 import { HandmadeNote } from "./handmade-note";
 import { ProductAccordions } from "./product-accordions";
 import { ProductGallery } from "./product-gallery";
+import { ProductReviewPrompt } from "./product-review-prompt";
 import { ReviewList } from "./review-list";
 import { ReviewSummary } from "./review-summary";
 
@@ -32,10 +34,11 @@ export async function ProductDetailContent({ slug }: ProductDetailContentProps) 
     notFound();
   }
 
-  const [category, productReviews, relatedProducts] = await Promise.all([
+  const [category, productReviews, relatedProducts, reviewViewer] = await Promise.all([
     catalog.getCategoryBySlug(product.categorySlug),
     catalog.getReviewsForProduct(product.id),
     catalog.getRelatedProducts(product.id, 8),
+    getProductReviewViewerContext(product.id),
   ]);
 
   const siteUrl = env.NEXT_PUBLIC_SITE_URL;
@@ -124,6 +127,16 @@ export async function ProductDetailContent({ slug }: ProductDetailContentProps) 
         <div className="space-y-8">
           <SectionHeader title="Customer reviews" />
           <ReviewSummary reviews={productReviews} />
+          {reviewViewer && (
+            <ProductReviewPrompt
+              productId={product.id}
+              productName={product.name}
+              productSlug={product.slug}
+              isSignedIn={reviewViewer.isSignedIn}
+              defaultAuthor={reviewViewer.defaultAuthor}
+              reviewState={reviewViewer.reviewState}
+            />
+          )}
           <ReviewList reviews={productReviews} />
         </div>
       </Section>

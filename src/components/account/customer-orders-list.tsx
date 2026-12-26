@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import { CustomerReviewDialog } from "@/components/reviews/customer-review-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,9 +9,12 @@ import {
   type OrderStatus,
 } from "@/lib/admin/orders";
 import { formatINR } from "@/lib/money";
+import { getReviewStatusBadge, type CustomerReviewRecord } from "@/lib/reviews/types";
 
 export interface CustomerOrdersListProps {
   orders: CustomerOrderSummary[];
+  reviewsByProduct?: Record<string, CustomerReviewRecord>;
+  defaultAuthor?: string;
 }
 
 const statusBadgeVariant: Record<OrderStatus, "new" | "eco" | "handmade" | "sale"> = {
@@ -31,7 +35,11 @@ function formatDate(iso: string): string {
   }).format(date);
 }
 
-export function CustomerOrdersList({ orders }: CustomerOrdersListProps) {
+export function CustomerOrdersList({
+  orders,
+  reviewsByProduct = {},
+  defaultAuthor = "",
+}: CustomerOrdersListProps) {
   return (
     <section className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6">
       <h2 className="font-heading text-lg font-semibold text-primary">Your orders</h2>
@@ -62,17 +70,43 @@ export function CustomerOrdersList({ orders }: CustomerOrdersListProps) {
               </p>
 
               {order.items.length > 0 && (
-                <ul className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
-                  {order.items.map((item) => (
-                    <li key={item.id} className="flex justify-between gap-2">
-                      <span className="min-w-0 break-words">
-                        {item.productName} ({item.variantLabel}) × {item.quantity}
-                      </span>
-                      <span className="shrink-0 tabular-nums">
-                        {formatINR(item.lineTotalPaise)}
-                      </span>
-                    </li>
-                  ))}
+                <ul className="space-y-2 border-t border-border pt-2 text-xs text-muted-foreground">
+                  {order.items.map((item) => {
+                    const existingReview = item.productId
+                      ? (reviewsByProduct[item.productId] ?? null)
+                      : null;
+                    const canReviewItem = order.status === "delivered" && Boolean(item.productId);
+
+                    return (
+                      <li key={item.id} className="space-y-1.5">
+                        <div className="flex justify-between gap-2">
+                          <span className="min-w-0 break-words">
+                            {item.productName} ({item.variantLabel}) × {item.quantity}
+                          </span>
+                          <span className="shrink-0 tabular-nums">
+                            {formatINR(item.lineTotalPaise)}
+                          </span>
+                        </div>
+                        {canReviewItem && item.productId && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {existingReview && (() => {
+                              const badge = getReviewStatusBadge(existingReview.status);
+                              return (
+                                <Badge variant={badge.variant}>Review: {badge.label}</Badge>
+                              );
+                            })()}
+                            <CustomerReviewDialog
+                              productId={item.productId}
+                              productName={item.productName}
+                              defaultAuthor={defaultAuthor}
+                              existingReview={existingReview}
+                              triggerLabel={existingReview ? "Edit review" : "Write a review"}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 

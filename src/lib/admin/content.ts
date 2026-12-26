@@ -387,8 +387,8 @@ export async function listAdminReviews(
     rating: row.rating,
     title: row.title ?? "",
     body: row.body ?? "",
-    verified: row.verified,
-    status: row.status,
+    verified: Boolean(row.verified),
+    status: row.status === "approved" || row.status === "hidden" ? row.status : "pending",
     createdAt: row.created_at,
   }));
 

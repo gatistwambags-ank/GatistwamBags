@@ -172,7 +172,9 @@ export function ReviewsManager({ reviews, products }: ReviewsManagerProps) {
                     {review.author}
                   </span>
                   <span className="text-sm font-medium text-foreground">{review.rating}/5</span>
-                  <Badge variant={statusBadgeVariant[review.status]}>{review.status}</Badge>
+                  <Badge variant={statusBadgeVariant[review.status] ?? "handmade"}>
+                    {review.status || "pending"}
+                  </Badge>
                   {review.verified && <Badge variant="new">Verified</Badge>}
                 </div>
                 <p className="text-xs font-medium text-muted-foreground">{review.productName}</p>

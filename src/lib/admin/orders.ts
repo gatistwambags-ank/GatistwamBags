@@ -72,6 +72,7 @@ export interface AdminOrderSummary {
 
 export interface OrderItemSnapshot {
   id: string;
+  productId?: string | null;
   productName: string;
   productSlug: string;
   variantLabel: string;
@@ -195,6 +196,7 @@ interface RawOrderRow {
 interface RawOrderItemRow {
   id: string;
   order_id: string;
+  product_id?: string | null;
   product_name: string;
   product_slug: string;
   variant_label: string;
@@ -397,7 +399,7 @@ export async function listCustomerOwnOrders(
     client
       .from("order_items")
       .select(
-        "id, order_id, product_name, product_slug, variant_label, sku, unit_price_paise, quantity, line_total_paise",
+        "id, order_id, product_id, product_name, product_slug, variant_label, sku, unit_price_paise, quantity, line_total_paise",
       )
       .in("order_id", orderIds),
     client
@@ -433,6 +435,7 @@ export async function listCustomerOwnOrders(
     const list = itemsByOrder.get(item.order_id) ?? [];
     list.push({
       id: item.id,
+      productId: item.product_id ?? null,
       productName: item.product_name,
       productSlug: item.product_slug,
       variantLabel: item.variant_label,

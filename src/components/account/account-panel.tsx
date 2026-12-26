@@ -12,6 +12,8 @@ import {
 } from "@/lib/auth/require-admin";
 import { getSafeRedirectPath } from "@/lib/auth/safe-redirect";
 import { env } from "@/lib/env";
+import { listCustomerOwnReviewsFromServer } from "@/lib/reviews/server";
+import type { CustomerReviewRecord } from "@/lib/reviews/types";
 
 export interface AccountPanelProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -59,12 +61,18 @@ export async function AccountPanel({ searchParams }: AccountPanelProps) {
     redirect(safeNext);
   }
 
-  const [profile, orders] = session.user
+  const [profile, orders, customerReviews] = session.user
     ? await Promise.all([
         getCurrentUserProfile(session.user.userId, session.user.fullName),
         getCurrentCustomerOrders(session.user.userId),
+        listCustomerOwnReviewsFromServer(),
       ])
-    : [null, []];
+    : [null, [], [] as CustomerReviewRecord[]];
+
+  const reviewsByProduct: Record<string, CustomerReviewRecord> = {};
+  for (const rev of customerReviews) {
+    reviewsByProduct[rev.productId] = rev;
+  }
 
   const whatsappNumber = env.NEXT_PUBLIC_WHATSAPP_NUMBER;
   const whatsappHref = whatsappNumber
@@ -85,7 +93,11 @@ export async function AccountPanel({ searchParams }: AccountPanelProps) {
             adminRole={session.admin?.role ?? null}
             initialMessage={initialMessage}
           />
-          <CustomerOrdersList orders={orders} />
+          <CustomerOrdersList
+            orders={orders}
+            reviewsByProduct={reviewsByProduct}
+            defaultAuthor={profile.fullName}
+          />
         </>
       ) : (
         <section className="space-y-6 rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
