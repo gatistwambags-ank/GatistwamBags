@@ -1,5 +1,7 @@
 import { formatINR } from "@/lib/money";
 import { PAID_REFUND_NOTICE } from "@/lib/admin/orders";
+import { renderNewsletterConfirmationHtml } from "@/lib/newsletter/template";
+import { RESEND_FREE_LIMITS } from "@/lib/newsletter/types";
 import { getResendEnv, type ResendEmailEnv } from "@/lib/server-env";
 
 export { PAID_REFUND_NOTICE };
@@ -349,4 +351,103 @@ export async function sendOrderCancellationEmail(
     html: buildOrderCancellationEmailHtml(order),
     idempotencyKey: options.idempotencyKey,
   });
+}
+
+export async function sendNewsletterConfirmationEmail({
+  to,
+  confirmUrl,
+  unsubscribeUrl,
+  idempotencyKey,
+  env,
+  fetchImpl = fetch,
+}: {
+  to: string;
+  confirmUrl: string;
+  unsubscribeUrl: string;
+  idempotencyKey: string;
+  env?: ResendEmailEnv | null;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const emailEnv = env !== undefined ? env : getResendEnv();
+  if (!emailEnv) {
+    console.warn("Newsletter confirmation email skipped: Resend env vars not set.");
+    return { ok: false, skipped: true };
+  }
+
+  return sendResendEmail(emailEnv, fetchImpl, {
+    to,
+    replyTo: emailEnv.ORDER_ALERT_EMAIL,
+    subject: "Confirm your Gatistwam newsletter subscription",
+    html: renderNewsletterConfirmationHtml({ confirmUrl, unsubscribeUrl }),
+    idempotencyKey,
+  });
+}
+
+export interface NewsletterBatchMessage {
+  to: string;
+  subject: string;
+  html: string;
+  unsubscribeApiUrl: string;
+  idempotencyKey: string;
+}
+
+export async function sendNewsletterBatchEmails(
+  messages: NewsletterBatchMessage[],
+  options?: {
+    env?: ResendEmailEnv | null;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<{ sentCount: number; failedCount: number; skipped?: boolean; errors: string[] }> {
+  const emailEnv = options?.env !== undefined ? options.env : getResendEnv();
+  if (!emailEnv) {
+    console.warn("Newsletter batch skipped: Resend env vars not set.");
+    return { sentCount: 0, failedCount: messages.length, skipped: true, errors: [] };
+  }
+
+  const fetchImpl = options?.fetchImpl ?? fetch;
+  const chunkSize = RESEND_FREE_LIMITS.batchSize;
+  let sentCount = 0;
+  let failedCount = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < messages.length; i += chunkSize) {
+    const chunk = messages.slice(i, i + chunkSize);
+    const body = chunk.map((msg) => ({
+      from: emailEnv.ORDER_EMAIL_FROM,
+      to: [msg.to],
+      reply_to: emailEnv.ORDER_ALERT_EMAIL,
+      subject: msg.subject,
+      html: msg.html,
+      headers: {
+        "List-Unsubscribe": `<${msg.unsubscribeApiUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    }));
+
+    try {
+      const response = await fetchImpl("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${emailEnv.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": chunk[0]?.idempotencyKey ?? `nl-batch-${i}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      if (!response.ok) {
+        failedCount += chunk.length;
+        errors.push(`Batch ${Math.floor(i / chunkSize) + 1}: Resend status ${response.status}`);
+      } else {
+        sentCount += chunk.length;
+      }
+    } catch (err) {
+      failedCount += chunk.length;
+      errors.push(
+        `Batch ${Math.floor(i / chunkSize) + 1}: ${err instanceof Error ? err.message : "Network error"}`,
+      );
+    }
+  }
+
+  return { sentCount, failedCount, errors };
 }

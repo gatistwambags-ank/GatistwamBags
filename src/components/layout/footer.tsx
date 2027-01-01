@@ -16,6 +16,7 @@ export interface FooterProps {
   businessName?: string;
   gstin?: string;
   socialLinks?: SocialLink[];
+  turnstileSiteKey?: string | null;
 }
 
 export function Footer({
@@ -24,6 +25,7 @@ export function Footer({
   businessName = siteConfig.businessName,
   gstin = siteConfig.gstin,
   socialLinks = staticSocialLinks,
+  turnstileSiteKey = null,
 }: FooterProps) {
   const gridColsClass = groups.length >= 3 ? "lg:grid-cols-5" : "lg:grid-cols-4";
 
@@ -79,7 +81,7 @@ export function Footer({
             <h2 className="text-sm font-semibold tracking-wide text-primary uppercase">
               Stay in touch
             </h2>
-            <NewsletterForm />
+            <NewsletterForm turnstileSiteKey={turnstileSiteKey} />
           </div>
         </div>
 

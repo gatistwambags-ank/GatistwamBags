@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { seoConfig } from "@/config/seo";
 import { buildFooterGroups, buildNavItems, catalog } from "@/lib/catalog";
 import { getAnnouncements, getSiteSettings } from "@/lib/content/storefront-content";
+import { env } from "@/lib/env";
 import { getSiteUrl, isIndexableSite } from "@/lib/seo/site-url";
 import "./globals.css";
 
@@ -63,6 +64,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   ]);
   const navItems = buildNavItems(categories);
   const footerGroups = buildFooterGroups(categories);
+  const turnstileSiteKey =
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+    env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+    null;
 
   return (
     <html lang="en" className={`${poppins.variable} ${jost.variable} h-full antialiased`}>
@@ -87,6 +92,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             businessName={settings.businessName}
             gstin={settings.gstin}
             socialLinks={settings.socialLinks}
+            turnstileSiteKey={turnstileSiteKey}
           />
           <FloatingButtons whatsappMessage={settings.whatsappMessage} />
           <Suspense fallback={null}>

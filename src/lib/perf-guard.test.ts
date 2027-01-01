@@ -76,9 +76,12 @@ describe("performance and reduced-motion guards", () => {
   it("disallows raw <img> elements in non-test source files", () => {
     const offenders: string[] = [];
     for (const file of files) {
+      const rel = toRelative(file);
+      // Email HTML template strings cannot use next/image.
+      if (rel === "lib/newsletter/template.ts") continue;
       const content = fs.readFileSync(file, "utf8");
       if (/<img\b/i.test(content)) {
-        offenders.push(toRelative(file));
+        offenders.push(rel);
       }
     }
     expect(offenders, `Raw <img> elements found in: ${offenders.join(", ")}`).toEqual([]);

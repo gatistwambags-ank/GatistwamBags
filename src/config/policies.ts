@@ -203,6 +203,7 @@ export function buildPolicies(details: PolicySiteDetails = defaultPolicyDetails)
         items: [
           "Contact details such as your name, email address, and phone number.",
           "Delivery address and order history details needed to fulfil orders.",
+          "Newsletter email address if you choose to subscribe and confirm via email (existing customers are never subscribed automatically; every newsletter includes an unsubscribe link).",
           "Basic device and usage data (such as browser type and pages visited) to keep the site running reliably.",
         ],
       },
