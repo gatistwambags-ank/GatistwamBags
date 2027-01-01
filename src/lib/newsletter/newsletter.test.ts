@@ -37,6 +37,10 @@ vi.mock("@/lib/seo/site-url", () => ({
   getSiteUrl: () => "https://gatistwam.in",
 }));
 
+vi.mock("@/lib/content/storefront-content", () => ({
+  getSiteSettings: async () => ({ address: "12 Craft Street, Ahmedabad" }),
+}));
+
 vi.mock("@/lib/auth/require-admin", () => ({
   requireAdmin: async () => ({ userId: "admin-1", email: "admin@gatistwam.in", role: "owner" }),
 }));
@@ -82,14 +86,15 @@ describe("newsletter template, validation, batch sending & actions", () => {
     mockUseBatchSpy = false;
   });
 
-  it("escapes all template inputs and strips unsafe URL schemes", () => {
+  it("escapes all template inputs, strips unsafe URL schemes, and hides optional blocks when empty", () => {
     const html = renderNewsletterEmailHtml({
       subject: '<script>alert("s")</script>',
-      heading: 'Hello <b>World</b>',
-      message: 'Line 1 <img src=x onerror=alert(1)>\nLine 2',
+      heading: "Hello <b>World</b>",
+      message: "Line 1 <img src=x onerror=alert(1)>\nLine 2",
       imageUrl: "javascript:alert(1)",
       buttonText: 'Shop "Now"',
       buttonUrl: "/new",
+      businessAddress: "12 & 14 Craft Lane, <Ahmedabad>",
       unsubscribeUrl: "https://gatistwam.in/newsletter/unsubscribe?token=abc",
       siteUrl: "https://gatistwam.in",
     });
@@ -97,12 +102,41 @@ describe("newsletter template, validation, batch sending & actions", () => {
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<b>World</b>");
     expect(html).not.toContain("javascript:");
-    expect(html).not.toContain("<img ");
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("https://gatistwambags.com/brand/logo.png");
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("Line 1 &lt;img src=x onerror=alert(1)&gt;<br/>Line 2");
     expect(html).toContain("https://gatistwam.in/new");
     expect(html).toContain("Shop &quot;Now&quot;");
+    expect(html).toContain("12 &amp; 14 Craft Lane, &lt;Ahmedabad&gt;");
+    expect(html).toContain("You received this because you subscribed at gatistwambags.com.");
     expect(html).toContain("Unsubscribe");
+
+    const minimal = renderNewsletterEmailHtml({
+      subject: "Hi",
+      heading: "Simple",
+      message: "No image, button, or address.",
+      businessAddress: "TODO(client): address",
+      unsubscribeUrl: "https://gatistwam.in/newsletter/unsubscribe?token=abc",
+      siteUrl: "https://gatistwam.in",
+    });
+    expect(minimal).not.toContain('width="600"');
+    expect(minimal).not.toContain("padding:14px 28px");
+    expect(minimal).not.toContain("TODO(client)");
+    expect(minimal).toContain("Handmade eco-friendly bags<br>");
+
+    const withImage = renderNewsletterEmailHtml({
+      subject: "Hi",
+      heading: "Banner",
+      message: "See below.",
+      imageUrl: "https://res.cloudinary.com/ept7egv6/image/upload/v1/banner.jpg",
+      imageAlt: 'New "Jute" tote',
+      unsubscribeUrl: "https://gatistwam.in/newsletter/unsubscribe?token=abc",
+      siteUrl: "https://gatistwam.in",
+    });
+    expect(withImage).toContain(
+      '<img src="https://res.cloudinary.com/ept7egv6/image/upload/v1/banner.jpg" alt="New &quot;Jute&quot; tote" width="600"',
+    );
 
     expect(normalizeNewsletterUrl("//evil.com", { allowRelative: true })).toBeNull();
     expect(

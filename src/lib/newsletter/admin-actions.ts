@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createSupabaseRouteClient } from "@/lib/auth/supabase-server";
+import { getSiteSettings } from "@/lib/content/storefront-content";
 import { sendNewsletterBatchEmails } from "@/lib/email/resend";
 import { getSiteUrl } from "@/lib/seo/site-url";
 import { renderNewsletterEmailHtml } from "./template";
@@ -30,6 +31,7 @@ export async function sendTestNewsletterAction(
   }
 
   const siteUrl = getSiteUrl();
+  const settings = await getSiteSettings();
   const unsubUrl = `${siteUrl}/newsletter/unsubscribe`;
   const apiUnsubUrl = `${siteUrl}/api/newsletter/unsubscribe`;
   const html = renderNewsletterEmailHtml({
@@ -39,6 +41,7 @@ export async function sendTestNewsletterAction(
     imageUrl: parsed.data.imageUrl,
     buttonText: parsed.data.buttonText,
     buttonUrl: parsed.data.buttonUrl,
+    businessAddress: settings.address,
     unsubscribeUrl: unsubUrl,
     siteUrl,
   });
@@ -134,6 +137,7 @@ export async function sendNewsletterCampaignAction(
   }
 
   const siteUrl = getSiteUrl();
+  const settings = await getSiteSettings();
   const messages = recipients.map((rec) => {
     const unsubscribeUrl = `${siteUrl}/newsletter/unsubscribe?token=${encodeURIComponent(rec.unsubscribe_token)}`;
     const unsubscribeApiUrl = `${siteUrl}/api/newsletter/unsubscribe?token=${encodeURIComponent(rec.unsubscribe_token)}`;
@@ -147,6 +151,7 @@ export async function sendNewsletterCampaignAction(
         imageUrl: parsed.data.imageUrl,
         buttonText: parsed.data.buttonText,
         buttonUrl: parsed.data.buttonUrl,
+        businessAddress: settings.address,
         unsubscribeUrl,
         siteUrl,
       }),
